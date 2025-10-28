@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Advanced Book Recommendation System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Reset some default styles */
+    * {
+      box-sizing: border-box;
+      margin: 0; padding: 0;
+    }
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: linear-gradient(120deg, #89f7fe 0%, #66a6ff 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      color: #222;
+    }
+    header {
+      font-size: 2.75rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #fff;
+      margin-bottom: 2rem;
+      text-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+      user-select: none;
+    }
+    .container {
+      background: #ffffffdd;
+      backdrop-filter: saturate(180%) blur(20px);
+      max-width: 900px;
+      width: 100%;
+      border-radius: 16px;
+      padding: 2rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    form {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    input[type="text"] {
+      flex: 1 1 300px;
+      padding: 1rem 1.25rem;
+      font-size: 1.2rem;
+      border-radius: 10px;
+      border: 2px solid #66a6ff;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      outline-offset: 2px;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #3380ff;
+      box-shadow: 0 0 10px #3380ffaa;
+    }
+    button {
+      padding: 1rem 2rem;
+      background: #3380ff;
+      color: white;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px #3380ffcc;
+      font-size: 1.2rem;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    button:hover:not(:disabled) {
+      background: #2467d7;
+      box-shadow: 0 6px 20px #2467d7ee;
+    }
+    button:disabled {
+      background: #a3c4ff;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    #recommendations {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 2rem;
+      margin-top: 1rem;
+    }
+    .book-card {
+      background: #f0f8ff;
+      border-radius: 16px;
+      padding: 1rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      cursor: pointer;
+    }
+    .book-card:hover {
+      transform: scale(1.05);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.25);
+    }
+    .book-cover {
+      width: 150px;
+      height: 220px;
+      border-radius: 12px;
+      object-fit: contain;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.1);
+      margin-bottom: 1rem;
+      background: white;
+    }
+    .book-info {
+      text-align: center;
+      width: 100%;
+    }
+    .book-title {
+      font-weight: 800;
+      font-size: 1.1rem;
+      margin-bottom: 0.4rem;
+      color: #0a0a23;
+    }
+    .book-author {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #3a3a5e;
+      margin-bottom: 0.6rem;
+      font-style: italic;
+    }
+    .book-meta {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #64648d;
+      margin-top: 0.15rem;
+    }
+    /* Loading spinner for recommendations */
+    .loading-spinner {
+      display: inline-block;
+      width: 36px;
+      height: 36px;
+      border: 4px solid rgba(0,0,0,0.1);
+      border-left-color: #3380ff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 3rem auto;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    /* Responsive adjustments */
+    @media (max-width: 480px) {
+      .book-cover {
+        width: 120px;
+        height: 180px;
+      }
+      button, input[type="text"] {
+        font-size: 1rem;
+        padding: 0.75rem 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>Awesome Book Recommendations</header>
+  <div class="container">
+    <form id="recommend-form" autocomplete="off">
+      <input type="text" id="book-input" placeholder="Enter a book title here..." required />
+      <button type="submit" id="submit-btn">Recommend</button>
+    </form>
+    <div id="recommendations" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('recommend-form');
+    const bookInput = document.getElementById('book-input');
+    const recommendationsDiv = document.getElementById('recommendations');
+    const submitBtn = document.getElementById('submit-btn');
+
+    function showLoading() {
+      recommendationsDiv.innerHTML = '<div class="loading-spinner" aria-label="Loading recommendations..."></div>';
+    }
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const bookTitle = bookInput.value.trim();
+      if (!bookTitle) return;
+      submitBtn.disabled = true;
+      showLoading();
+
+      try {
+        const response = await fetch('/recommend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ book_title: bookTitle }),
+        });
+        const data = await response.json();
+
+        if (!data.length) {
+          recommendationsDiv.innerHTML = `<p role="alert" style="text-align:center; font-size:1.2rem; color:#cc2222;">
+            No recommendations found for "<strong>${bookTitle}</strong>". Try a different title.
+          </p>`;
+          submitBtn.disabled = false;
+          return;
+        }
+
+        // Render recommendations
+        recommendationsDiv.innerHTML = '';
+        data.forEach(book => {
+          recommendationsDiv.innerHTML += `
+            <article class="book-card" tabindex="0" aria-label="Book: ${book['Book-Title']} by ${book['Book-Author']}">
+              <img src="${book['Image-URL-M']}" alt="Cover of ${book['Book-Title']}" class="book-cover" loading="lazy" />
+              <div class="book-info">
+                <h3 class="book-title">${book['Book-Title']}</h3>
+                <p class="book-author">by ${book['Book-Author']}</p>
+                <p class="book-meta">Published: ${book['Year-Of-Publication']}</p>
+                <p class="book-meta">Publisher: ${book['Publisher']}</p>
+              </div>
+            </article>
+          `;
+        });
+      } catch (error) {
+        recommendationsDiv.innerHTML = `<p role="alert" style="color:#cc2222; font-weight:bold; text-align:center;">
+          Error fetching recommendations. Please try again later.
+        </p>`;
+        console.error(error);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
